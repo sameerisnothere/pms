@@ -3,9 +3,29 @@
 A patient management web app for a urology practice (Pakistan).
 
 - **Backend:** Node.js + Express, PostgreSQL (`pg`), JWT auth + RBAC
-- **Frontend:** React 19 + Vite + **Mantine** UI, with light/dark theme
-- **Features:** login, role-based access, patient records with Pakistani
-  demographics, and a clinical/lab schema (history, visits, lab tests)
+- **Frontend:** React 19 + Vite + **Mantine** UI (light/dark), React Router,
+  TanStack Query, Mantine Charts
+- **Features:** login, a role-aware **dashboard** (stats + charts), patient
+  management with Pakistani demographics, and per-patient clinical detail
+  (history, visits, lab results)
+
+### Frontend architecture
+
+```
+frontend/src/
+├── api/         client.js (fetch + JWT) and endpoints.js (grouped API calls)
+├── auth/        AuthContext + ProtectedRoute
+├── hooks/       queries.js — TanStack Query hooks (cache, loading, errors)
+├── layout/      AppLayout — sidebar nav + header
+├── pages/       Dashboard, Patients, PatientDetail, Appointments, Login (lazy-loaded)
+├── components/  StatCard, PatientsTable, modals, ColorSchemeToggle
+└── theme.js     Mantine brand theme (teal) + typography
+```
+
+Routes: `/` dashboard, `/patients`, `/patients/:id`, `/appointments`, `/login`.
+Pages are code-split (`React.lazy`), so each ships as its own chunk. The sidebar
+and dashboard adapt to the signed-in user's permissions (the assistant sees only
+patient features).
 
 ```
 pms/
@@ -130,7 +150,9 @@ All routes except `/api/auth/login` and `/api/health` require
 \* Prescriptions and lab orders accept a nested `items` / `test_ids` array on
 create and return the child rows (inserted in a single transaction).
 
-**Other**: `GET /api/health` (no auth).
+**Other**:
+- `GET /api/dashboard/summary` — permission-aware counts + recent lists for the dashboard
+- `GET /api/health` (no auth)
 
 ## Rate limiting
 
