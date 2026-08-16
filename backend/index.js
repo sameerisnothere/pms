@@ -9,6 +9,7 @@ import appointmentsRouter from "./routes/appointments.js";
 import historyRouter from "./routes/history.js";
 import prescriptionsRouter from "./routes/prescriptions.js";
 import labRouter from "./routes/lab.js";
+import dashboardRouter from "./routes/dashboard.js";
 import { pool } from "./db.js";
 
 dotenv.config();
@@ -34,6 +35,7 @@ app.use("/api/appointments", appointmentsRouter);
 app.use("/api/history", historyRouter); // /allergies, /conditions, /surgical, /family
 app.use("/api/prescriptions", prescriptionsRouter);
 app.use("/api/lab", labRouter); // /tests, /orders, /results
+app.use("/api/dashboard", dashboardRouter); // /summary
 
 // Central error handler
 app.use((err, req, res, next) => {
