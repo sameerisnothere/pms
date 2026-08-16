@@ -1,0 +1,13 @@
+# Dependencies
+node_modules/
+
+# Env / secrets
+.env
+
+# Build output
+dist/
+build/
+
+# Logs
+*.log
+npm-debug.log*
