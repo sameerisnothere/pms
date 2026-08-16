@@ -1,5 +1,20 @@
 import { useState } from "react";
+import {
+  Paper,
+  TextInput,
+  PasswordInput,
+  Button,
+  Title,
+  Text,
+  Stack,
+  Group,
+  ThemeIcon,
+  Center,
+  Box,
+} from "@mantine/core";
+import { IconStethoscope } from "@tabler/icons-react";
 import { login } from "../api.js";
+import ColorSchemeToggle from "./ColorSchemeToggle.jsx";
 
 export default function Login({ onLoggedIn }) {
   const [email, setEmail] = useState("");
@@ -12,8 +27,7 @@ export default function Login({ onLoggedIn }) {
     setError("");
     setBusy(true);
     try {
-      const user = await login(email, password);
-      onLoggedIn(user);
+      onLoggedIn(await login(email, password));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -22,37 +36,58 @@ export default function Login({ onLoggedIn }) {
   }
 
   return (
-    <div className="login-wrap">
-      <form className="login-card" onSubmit={submit}>
-        <h1>Patient Management System</h1>
-        <p className="muted">Sign in to continue</p>
+    <Box
+      mih="100vh"
+      style={{
+        background:
+          "light-dark(linear-gradient(160deg, var(--mantine-color-brand-0), var(--mantine-color-gray-0)), var(--mantine-color-dark-8))",
+      }}
+    >
+      <Group justify="flex-end" p="md">
+        <ColorSchemeToggle />
+      </Group>
 
-        {error && <div className="alert">{error}</div>}
+      <Center px="md" pt={40}>
+        <Paper withBorder shadow="md" radius="lg" p="xl" w={400} maw="100%">
+          <Stack gap="lg">
+            <Stack gap={6} align="center">
+              <ThemeIcon size={56} radius="md" variant="light" color="brand">
+                <IconStethoscope size={30} />
+              </ThemeIcon>
+              <Title order={3} ta="center">
+                Patient Management System
+              </Title>
+              <Text c="dimmed" size="sm" ta="center">
+                Sign in to continue
+              </Text>
+            </Stack>
 
-        <label>
-          Email
-          <input
-            type="email"
-            autoFocus
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-        </label>
-
-        <button className="btn btn-primary btn-block" type="submit" disabled={busy}>
-          {busy ? "Signing in…" : "Sign in"}
-        </button>
-      </form>
-    </div>
+            <form onSubmit={submit}>
+              <Stack gap="md">
+                <TextInput
+                  label="Email"
+                  placeholder="you@clinic.local"
+                  value={email}
+                  onChange={(e) => setEmail(e.currentTarget.value)}
+                  error={error || undefined}
+                  required
+                  autoFocus
+                />
+                <PasswordInput
+                  label="Password"
+                  placeholder="Your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.currentTarget.value)}
+                  required
+                />
+                <Button type="submit" fullWidth loading={busy} mt="xs">
+                  Sign in
+                </Button>
+              </Stack>
+            </form>
+          </Stack>
+        </Paper>
+      </Center>
+    </Box>
   );
 }

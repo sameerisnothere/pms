@@ -1,5 +1,31 @@
 import { useEffect, useState, useCallback } from "react";
 import {
+  AppShell,
+  Group,
+  Title,
+  TextInput,
+  Button,
+  Badge,
+  Menu,
+  Avatar,
+  Text,
+  UnstyledButton,
+  ThemeIcon,
+  Loader,
+  Center,
+  Container,
+  Paper,
+} from "@mantine/core";
+import { modals } from "@mantine/modals";
+import { notifications } from "@mantine/notifications";
+import {
+  IconStethoscope,
+  IconSearch,
+  IconPlus,
+  IconLogout,
+  IconChevronDown,
+} from "@tabler/icons-react";
+import {
   getPatients,
   createPatient,
   updatePatient,
@@ -9,8 +35,11 @@ import {
   getToken,
 } from "./api.js";
 import Login from "./components/Login.jsx";
-import PatientForm from "./components/PatientForm.jsx";
-import PatientList from "./components/PatientList.jsx";
+import PatientsTable from "./components/PatientsTable.jsx";
+import PatientFormModal from "./components/PatientFormModal.jsx";
+import ColorSchemeToggle from "./components/ColorSchemeToggle.jsx";
+
+const roleColor = { doctor: "brand", assistant: "gray" };
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -19,13 +48,11 @@ export default function App() {
   const [patients, setPatients] = useState([]);
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState(null);
-  const [showForm, setShowForm] = useState(false);
-  const [error, setError] = useState("");
+  const [formOpen, setFormOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const can = (perm) => user?.permissions?.includes(perm);
 
-  // On load, if we have a token, restore the session.
   useEffect(() => {
     (async () => {
       if (getToken()) {
@@ -41,12 +68,10 @@ export default function App() {
 
   const load = useCallback(async (term = "") => {
     setLoading(true);
-    setError("");
     try {
       setPatients(await getPatients(term));
     } catch (err) {
-      setError(err.message);
-      // A session that expired mid-use drops us back to the login screen.
+      notifications.show({ color: "red", title: "Error", message: err.message });
       if (!getToken()) setUser(null);
     } finally {
       setLoading(false);
@@ -57,7 +82,6 @@ export default function App() {
     if (user) load();
   }, [user, load]);
 
-  // Debounced search.
   useEffect(() => {
     if (!user) return;
     const t = setTimeout(() => load(search), 300);
@@ -68,25 +92,41 @@ export default function App() {
     try {
       if (editing) {
         await updatePatient(editing.id, data);
+        notifications.show({ color: "teal", message: "Patient updated" });
       } else {
         await createPatient(data);
+        notifications.show({ color: "teal", message: "Patient added" });
       }
-      setShowForm(false);
+      setFormOpen(false);
       setEditing(null);
       await load(search);
     } catch (err) {
-      setError(err.message);
+      notifications.show({ color: "red", title: "Error", message: err.message });
+      throw err; // keep the modal open so the user can retry
     }
   }
 
-  async function handleDelete(id) {
-    if (!window.confirm("Delete this patient?")) return;
-    try {
-      await deletePatient(id);
-      await load(search);
-    } catch (err) {
-      setError(err.message);
-    }
+  function confirmDelete(patient) {
+    modals.openConfirmModal({
+      title: "Delete patient",
+      children: (
+        <Text size="sm">
+          Delete <b>{patient.first_name} {patient.last_name}</b> ({patient.mrn})? This
+          also removes their history, visits, and lab records. This cannot be undone.
+        </Text>
+      ),
+      labels: { confirm: "Delete", cancel: "Cancel" },
+      confirmProps: { color: "red" },
+      onConfirm: async () => {
+        try {
+          await deletePatient(patient.id);
+          notifications.show({ color: "teal", message: "Patient deleted" });
+          await load(search);
+        } catch (err) {
+          notifications.show({ color: "red", title: "Error", message: err.message });
+        }
+      },
+    });
   }
 
   function handleLogout() {
@@ -95,72 +135,121 @@ export default function App() {
     setPatients([]);
   }
 
-  if (!authChecked) return null; // brief blank while restoring session
+  if (!authChecked) {
+    return (
+      <Center h="100vh">
+        <Loader color="brand" />
+      </Center>
+    );
+  }
 
   if (!user) return <Login onLoggedIn={setUser} />;
 
   return (
-    <div className="container">
-      <header className="header">
-        <h1>Patient Management System</h1>
-        <div className="user-box">
-          <span className="user-name">
-            {user.full_name} <span className="role-tag">{user.role}</span>
-          </span>
-          <button className="btn btn-sm" onClick={handleLogout}>
-            Sign out
-          </button>
-        </div>
-      </header>
+    <AppShell header={{ height: 64 }} padding="md">
+      <AppShell.Header>
+        <Group h="100%" px="md" justify="space-between">
+          <Group gap="sm">
+            <ThemeIcon size={36} radius="md" variant="light" color="brand">
+              <IconStethoscope size={22} />
+            </ThemeIcon>
+            <Title order={4} visibleFrom="xs">
+              Patient Management System
+            </Title>
+          </Group>
 
-      {error && <div className="alert">{error}</div>}
+          <Group gap="sm">
+            <ColorSchemeToggle />
+            <Menu shadow="md" width={200} position="bottom-end">
+              <Menu.Target>
+                <UnstyledButton>
+                  <Group gap="xs">
+                    <Avatar color="brand" radius="xl" size={34}>
+                      {user.full_name?.[0] || "U"}
+                    </Avatar>
+                    <div style={{ lineHeight: 1.1 }}>
+                      <Text size="sm" fw={600} visibleFrom="sm">
+                        {user.full_name}
+                      </Text>
+                      <Badge size="xs" variant="light" color={roleColor[user.role] || "gray"}>
+                        {user.role}
+                      </Badge>
+                    </div>
+                    <IconChevronDown size={16} />
+                  </Group>
+                </UnstyledButton>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Label>{user.email}</Menu.Label>
+                <Menu.Item
+                  color="red"
+                  leftSection={<IconLogout size={16} />}
+                  onClick={handleLogout}
+                >
+                  Sign out
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </Group>
+        </Group>
+      </AppShell.Header>
 
-      <div className="toolbar">
-        <input
-          className="search"
-          type="text"
-          placeholder="Search by name, CNIC, MRN, phone…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        {can("patients.create") && (
-          <button
-            className="btn btn-primary"
-            onClick={() => {
-              setEditing(null);
-              setShowForm(true);
-            }}
-          >
-            + Add Patient
-          </button>
-        )}
-      </div>
+      <AppShell.Main>
+        <Container size="lg" px={0}>
+          <Group justify="space-between" mb="md" wrap="nowrap">
+            <TextInput
+              flex={1}
+              maw={420}
+              placeholder="Search by name, CNIC, MRN, or phone…"
+              leftSection={<IconSearch size={16} />}
+              value={search}
+              onChange={(e) => setSearch(e.currentTarget.value)}
+            />
+            {can("patients.create") && (
+              <Button
+                leftSection={<IconPlus size={18} />}
+                onClick={() => {
+                  setEditing(null);
+                  setFormOpen(true);
+                }}
+              >
+                Add Patient
+              </Button>
+            )}
+          </Group>
 
-      {loading ? (
-        <p className="muted">Loading…</p>
-      ) : (
-        <PatientList
-          patients={patients}
-          canEdit={can("patients.update")}
-          canDelete={can("patients.delete")}
-          onEdit={(p) => {
-            setEditing(p);
-            setShowForm(true);
-          }}
-          onDelete={handleDelete}
-        />
-      )}
+          <Paper withBorder radius="lg" p={0}>
+            {loading ? (
+              <Center py="xl">
+                <Loader color="brand" />
+              </Center>
+            ) : (
+              <PatientsTable
+                patients={patients}
+                canEdit={can("patients.update")}
+                canDelete={can("patients.delete")}
+                onEdit={(p) => {
+                  setEditing(p);
+                  setFormOpen(true);
+                }}
+                onDelete={confirmDelete}
+              />
+            )}
+          </Paper>
+        </Container>
+      </AppShell.Main>
 
-      {showForm && (
-        <PatientForm
+      {formOpen && (
+        <PatientFormModal
+          opened={formOpen}
           initial={editing}
           onSave={handleSave}
-          onCancel={() => {
-            setShowForm(false);
+          onClose={() => {
+            setFormOpen(false);
             setEditing(null);
           }}
         />
       )}
-    </div>
+    </AppShell>
   );
 }
