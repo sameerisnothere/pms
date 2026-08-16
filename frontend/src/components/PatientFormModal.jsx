@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Modal, TextInput, Select, Button, Group, SimpleGrid, Badge, Stack } from "@mantine/core";
+import { useTranslation } from "react-i18next";
 
 const EMPTY = {
   first_name: "",
@@ -46,9 +47,18 @@ function toFormState(patient) {
 const s = (v) => v ?? "";
 
 export default function PatientFormModal({ opened, initial, onSave, onClose }) {
+  const { t } = useTranslation();
   const [form, setForm] = useState(() => toFormState(initial));
   const [busy, setBusy] = useState(false);
   const set = (field) => (val) => setForm((f) => ({ ...f, [field]: val }));
+
+  // Options keep their English `value` (stored in the DB) with a translated label.
+  const opt = (group, values) => values.map((v) => ({ value: v, label: t(`enums.${group}.${v}`, v) }));
+  const relationData = opt("relation", ["Father", "Husband", "Mother", "Guardian"]);
+  const genderData = opt("gender", ["Male", "Female", "Other"]);
+  const maritalData = opt("marital", ["Single", "Married", "Divorced", "Widowed"]);
+  const provinceData = opt("province", PROVINCES);
+  const bloodData = BLOOD.map((v) => ({ value: v, label: v }));
 
   async function submit(e) {
     e.preventDefault();
@@ -67,7 +77,7 @@ export default function PatientFormModal({ opened, initial, onSave, onClose }) {
     <Modal
       opened={opened}
       onClose={onClose}
-      title={initial ? "Edit patient" : "Add patient"}
+      title={initial ? t("form.editTitle") : t("form.addTitle")}
       size="lg"
     >
       {initial?.mrn && (
@@ -79,36 +89,36 @@ export default function PatientFormModal({ opened, initial, onSave, onClose }) {
       <form onSubmit={submit}>
         <Stack gap="md">
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-            <TextInput label="First name" required value={form.first_name} onChange={(e) => set("first_name")(e.currentTarget.value)} />
-            <TextInput label="Last name" required value={form.last_name} onChange={(e) => set("last_name")(e.currentTarget.value)} />
-            <TextInput label="Guardian name" value={s(form.guardian_name)} onChange={(e) => set("guardian_name")(e.currentTarget.value)} />
-            <Select label="Guardian relation" clearable data={["Father", "Husband", "Mother", "Guardian"]} value={s(form.guardian_relation)} onChange={set("guardian_relation")} />
-            <TextInput label="CNIC" placeholder="35202-1234567-1" value={s(form.cnic)} onChange={(e) => set("cnic")(e.currentTarget.value)} />
-            <TextInput label="Date of birth" type="date" value={s(form.date_of_birth)} onChange={(e) => set("date_of_birth")(e.currentTarget.value)} />
-            <Select label="Gender" clearable data={["Male", "Female", "Other"]} value={s(form.gender)} onChange={set("gender")} />
-            <Select label="Marital status" clearable data={["Single", "Married", "Divorced", "Widowed"]} value={s(form.marital_status)} onChange={set("marital_status")} />
-            <TextInput label="Phone" placeholder="0300-1234567" value={s(form.phone)} onChange={(e) => set("phone")(e.currentTarget.value)} />
-            <TextInput label="Alternate phone" value={s(form.alternate_phone)} onChange={(e) => set("alternate_phone")(e.currentTarget.value)} />
-            <TextInput label="Email" type="email" value={s(form.email)} onChange={(e) => set("email")(e.currentTarget.value)} />
-            <Select label="Blood group" clearable data={BLOOD} value={s(form.blood_group)} onChange={set("blood_group")} />
-            <TextInput label="City" value={s(form.city)} onChange={(e) => set("city")(e.currentTarget.value)} />
-            <Select label="Province" clearable searchable data={PROVINCES} value={s(form.province)} onChange={set("province")} />
-            <TextInput label="Occupation" value={s(form.occupation)} onChange={(e) => set("occupation")(e.currentTarget.value)} />
+            <TextInput label={t("form.firstName")} required value={form.first_name} onChange={(e) => set("first_name")(e.currentTarget.value)} />
+            <TextInput label={t("form.lastName")} required value={form.last_name} onChange={(e) => set("last_name")(e.currentTarget.value)} />
+            <TextInput label={t("form.guardianName")} value={s(form.guardian_name)} onChange={(e) => set("guardian_name")(e.currentTarget.value)} />
+            <Select label={t("form.guardianRelation")} clearable data={relationData} value={s(form.guardian_relation)} onChange={set("guardian_relation")} />
+            <TextInput label={t("form.cnic")} placeholder="35202-1234567-1" value={s(form.cnic)} onChange={(e) => set("cnic")(e.currentTarget.value)} />
+            <TextInput label={t("form.dob")} type="date" value={s(form.date_of_birth)} onChange={(e) => set("date_of_birth")(e.currentTarget.value)} />
+            <Select label={t("form.gender")} clearable data={genderData} value={s(form.gender)} onChange={set("gender")} />
+            <Select label={t("form.maritalStatus")} clearable data={maritalData} value={s(form.marital_status)} onChange={set("marital_status")} />
+            <TextInput label={t("form.phone")} placeholder="0300-1234567" value={s(form.phone)} onChange={(e) => set("phone")(e.currentTarget.value)} />
+            <TextInput label={t("form.altPhone")} value={s(form.alternate_phone)} onChange={(e) => set("alternate_phone")(e.currentTarget.value)} />
+            <TextInput label={t("form.email")} type="email" value={s(form.email)} onChange={(e) => set("email")(e.currentTarget.value)} />
+            <Select label={t("form.bloodGroup")} clearable data={bloodData} value={s(form.blood_group)} onChange={set("blood_group")} />
+            <TextInput label={t("form.city")} value={s(form.city)} onChange={(e) => set("city")(e.currentTarget.value)} />
+            <Select label={t("form.province")} clearable searchable data={provinceData} value={s(form.province)} onChange={set("province")} />
+            <TextInput label={t("form.occupation")} value={s(form.occupation)} onChange={(e) => set("occupation")(e.currentTarget.value)} />
           </SimpleGrid>
 
-          <TextInput label="Address" value={s(form.address)} onChange={(e) => set("address")(e.currentTarget.value)} />
+          <TextInput label={t("form.address")} value={s(form.address)} onChange={(e) => set("address")(e.currentTarget.value)} />
 
           <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-            <TextInput label="Emergency contact name" value={s(form.emergency_contact_name)} onChange={(e) => set("emergency_contact_name")(e.currentTarget.value)} />
-            <TextInput label="Emergency contact phone" value={s(form.emergency_contact_phone)} onChange={(e) => set("emergency_contact_phone")(e.currentTarget.value)} />
+            <TextInput label={t("form.emergencyName")} value={s(form.emergency_contact_name)} onChange={(e) => set("emergency_contact_name")(e.currentTarget.value)} />
+            <TextInput label={t("form.emergencyPhone")} value={s(form.emergency_contact_phone)} onChange={(e) => set("emergency_contact_phone")(e.currentTarget.value)} />
           </SimpleGrid>
 
           <Group justify="flex-end" mt="sm">
             <Button variant="default" onClick={onClose} type="button">
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button type="submit" loading={busy}>
-              Save
+              {t("common.save")}
             </Button>
           </Group>
         </Stack>

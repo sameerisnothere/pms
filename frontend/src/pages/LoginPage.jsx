@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate, Navigate } from "react-router-dom";
 import {
   Paper,
   TextInput,
@@ -11,23 +12,32 @@ import {
   ThemeIcon,
   Center,
   Box,
+  Alert,
 } from "@mantine/core";
-import { IconStethoscope } from "@tabler/icons-react";
-import { login } from "../api.js";
-import ColorSchemeToggle from "./ColorSchemeToggle.jsx";
+import { IconStethoscope, IconAlertCircle } from "@tabler/icons-react";
+import { useTranslation } from "react-i18next";
+import { useAuth } from "../auth/AuthContext.jsx";
+import ColorSchemeToggle from "../components/ColorSchemeToggle.jsx";
+import LanguageToggle from "../components/LanguageToggle.jsx";
 
-export default function Login({ onLoggedIn }) {
+export default function LoginPage() {
+  const { user, login } = useAuth();
+  const { t } = useTranslation();
+  const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  if (user) return <Navigate to="/" replace />;
 
   async function submit(e) {
     e.preventDefault();
     setError("");
     setBusy(true);
     try {
-      onLoggedIn(await login(email, password));
+      await login(email, password);
+      navigate("/");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -40,14 +50,15 @@ export default function Login({ onLoggedIn }) {
       mih="100vh"
       style={{
         background:
-          "light-dark(linear-gradient(160deg, var(--mantine-color-brand-0), var(--mantine-color-gray-0)), var(--mantine-color-dark-8))",
+          "light-dark(radial-gradient(1200px 600px at 100% 0%, var(--mantine-color-brand-0), var(--mantine-color-gray-0)), radial-gradient(1200px 600px at 100% 0%, var(--mantine-color-dark-6), var(--mantine-color-dark-8)))",
       }}
     >
-      <Group justify="flex-end" p="md">
+      <Group justify="flex-end" p="md" gap="sm">
+        <LanguageToggle />
         <ColorSchemeToggle />
       </Group>
 
-      <Center px="md" pt={40}>
+      <Center px="md" pt={50}>
         <Paper withBorder shadow="md" radius="lg" p="xl" w={400} maw="100%">
           <Stack gap="lg">
             <Stack gap={6} align="center">
@@ -55,33 +66,38 @@ export default function Login({ onLoggedIn }) {
                 <IconStethoscope size={30} />
               </ThemeIcon>
               <Title order={3} ta="center">
-                Patient Management System
+                {t("common.appName")}
               </Title>
               <Text c="dimmed" size="sm" ta="center">
-                Sign in to continue
+                {t("login.subtitle")}
               </Text>
             </Stack>
+
+            {error && (
+              <Alert color="red" icon={<IconAlertCircle size={18} />} variant="light" py="xs">
+                {error}
+              </Alert>
+            )}
 
             <form onSubmit={submit}>
               <Stack gap="md">
                 <TextInput
-                  label="Email"
+                  label={t("login.email")}
                   placeholder="you@clinic.local"
                   value={email}
                   onChange={(e) => setEmail(e.currentTarget.value)}
-                  error={error || undefined}
                   required
                   autoFocus
                 />
                 <PasswordInput
-                  label="Password"
-                  placeholder="Your password"
+                  label={t("login.password")}
+                  placeholder={t("login.passwordPlaceholder")}
                   value={password}
                   onChange={(e) => setPassword(e.currentTarget.value)}
                   required
                 />
                 <Button type="submit" fullWidth loading={busy} mt="xs">
-                  Sign in
+                  {busy ? t("login.signingIn") : t("login.signIn")}
                 </Button>
               </Stack>
             </form>

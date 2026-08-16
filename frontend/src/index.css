@@ -14,3 +14,26 @@ body {
   font-family: var(--mantine-font-family-monospace);
   font-variant-numeric: tabular-nums;
 }
+
+/* Subtle hover for clickable list rows (dashboard recent patients). */
+.hover-row {
+  transition: background-color 120ms ease;
+}
+.hover-row:hover {
+  background-color: var(--mantine-color-default-hover);
+}
+
+/* Urdu (RTL): use the Nastaliq script and give it room — Nastaliq sits taller
+   than Latin type, so line-height is increased to avoid clipping. */
+[dir="rtl"] {
+  --mantine-font-family: "Noto Nastaliq Urdu", "Noto Naskh Arabic", serif;
+  --mantine-font-family-headings: "Noto Nastaliq Urdu", "Noto Naskh Arabic", serif;
+}
+[dir="rtl"] body {
+  line-height: 1.9;
+}
+/* Latin/numeric runs inside RTL (MRN, phone, dates) stay in their own font. */
+[dir="rtl"] .mono-num,
+[dir="rtl"] [style*="monospace"] {
+  font-family: var(--mantine-font-family-monospace);
+}

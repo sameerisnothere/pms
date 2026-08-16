@@ -1,5 +1,6 @@
-import { Table, Badge, Group, ActionIcon, Text, Anchor, Tooltip } from "@mantine/core";
+import { Table, Badge, Group, ActionIcon, Text, Anchor, Tooltip, UnstyledButton } from "@mantine/core";
 import { IconPencil, IconTrash } from "@tabler/icons-react";
+import { useTranslation } from "react-i18next";
 
 function formatDate(value) {
   if (!value) return "—";
@@ -8,13 +9,14 @@ function formatDate(value) {
 
 const genderColor = { Male: "blue", Female: "pink", Other: "grape" };
 
-export default function PatientsTable({ patients, canEdit, canDelete, onEdit, onDelete }) {
+export default function PatientsTable({ patients, canEdit, canDelete, onEdit, onDelete, onView }) {
+  const { t } = useTranslation();
   const showActions = canEdit || canDelete;
 
   if (patients.length === 0) {
     return (
       <Text c="dimmed" ta="center" py="xl">
-        No patients found.
+        {t("patients.noneFound")}
       </Text>
     );
   }
@@ -24,13 +26,13 @@ export default function PatientsTable({ patients, canEdit, canDelete, onEdit, on
       <Table striped highlightOnHover verticalSpacing="sm">
         <Table.Thead>
           <Table.Tr>
-            <Table.Th>MRN</Table.Th>
-            <Table.Th>Name</Table.Th>
-            <Table.Th>CNIC</Table.Th>
-            <Table.Th>DOB</Table.Th>
-            <Table.Th>Gender</Table.Th>
-            <Table.Th>Phone</Table.Th>
-            <Table.Th>City</Table.Th>
+            <Table.Th>{t("patients.col.mrn")}</Table.Th>
+            <Table.Th>{t("patients.col.name")}</Table.Th>
+            <Table.Th>{t("patients.col.cnic")}</Table.Th>
+            <Table.Th>{t("patients.col.dob")}</Table.Th>
+            <Table.Th>{t("patients.col.gender")}</Table.Th>
+            <Table.Th>{t("patients.col.phone")}</Table.Th>
+            <Table.Th>{t("patients.col.city")}</Table.Th>
             {showActions && <Table.Th w={90}></Table.Th>}
           </Table.Tr>
         </Table.Thead>
@@ -43,9 +45,17 @@ export default function PatientsTable({ patients, canEdit, canDelete, onEdit, on
                 </Text>
               </Table.Td>
               <Table.Td>
-                <Text size="sm" fw={600}>
-                  {p.first_name} {p.last_name}
-                </Text>
+                {onView ? (
+                  <UnstyledButton onClick={() => onView(p)}>
+                    <Text size="sm" fw={600} c="brand">
+                      {p.first_name} {p.last_name}
+                    </Text>
+                  </UnstyledButton>
+                ) : (
+                  <Text size="sm" fw={600}>
+                    {p.first_name} {p.last_name}
+                  </Text>
+                )}
                 {p.guardian_name && (
                   <Text size="xs" c="dimmed">
                     {p.guardian_relation ? `${p.guardian_relation}: ` : ""}
@@ -62,7 +72,7 @@ export default function PatientsTable({ patients, canEdit, canDelete, onEdit, on
               <Table.Td>
                 {p.gender ? (
                   <Badge variant="light" color={genderColor[p.gender] || "gray"} size="sm">
-                    {p.gender}
+                    {t(`enums.gender.${p.gender}`, p.gender)}
                   </Badge>
                 ) : (
                   "—"
