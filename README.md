@@ -3,7 +3,7 @@
 A patient management web app for a urology practice (Pakistan).
 
 - **Backend:** Node.js + Express, PostgreSQL (`pg`), JWT auth + RBAC
-- **Frontend:** React (JavaScript) + Vite
+- **Frontend:** React 19 + Vite + **Mantine** UI, with light/dark theme
 - **Features:** login, role-based access, patient records with Pakistani
   demographics, and a clinical/lab schema (history, visits, lab tests)
 
@@ -12,8 +12,9 @@ pms/
 ├── backend/              Express API
 │   ├── db/schema.sql       full schema — run in pgAdmin first
 │   ├── db/seed.sql         roles, permissions, lab catalog, users
-│   ├── middleware/auth.js  JWT verify + RBAC permission checks
-│   ├── routes/             auth + patients routes
+│   ├── middleware/         auth (JWT + RBAC) and rate limiting
+│   ├── controllers/        request handlers (CRUD factory + per-resource)
+│   ├── routes/             thin routers wiring controllers + permissions
 │   ├── db.js               PostgreSQL connection pool
 │   └── index.js            server entry point
 ├── frontend/            React + Vite app (login + patient UI)
@@ -86,18 +87,57 @@ accounts above. The Vite dev server proxies `/api/*` calls to the backend on por
 
 ## API reference
 
-All `/api/patients` routes require `Authorization: Bearer <token>`.
+All routes except `/api/auth/login` and `/api/health` require
+`Authorization: Bearer <token>`. Each row lists the permission the route needs.
 
-| Method | Endpoint              | Permission          | Description                     |
-|--------|-----------------------|---------------------|---------------------------------|
-| POST   | `/api/auth/login`     | —                   | Log in → `{ token, user }`      |
-| GET    | `/api/auth/me`        | (valid token)       | Current user + permissions      |
-| GET    | `/api/patients`       | `patients.read`     | List / `?search=` name·CNIC·MRN·phone |
-| GET    | `/api/patients/:id`   | `patients.read`     | Get one patient                 |
-| POST   | `/api/patients`       | `patients.create`   | Create (needs `first_name`, `last_name`) |
-| PUT    | `/api/patients/:id`   | `patients.update`   | Update a patient                |
-| DELETE | `/api/patients/:id`   | `patients.delete`   | Delete a patient                |
-| GET    | `/api/health`         | —                   | Health check                    |
+**Auth**
+
+| Method | Endpoint          | Permission    | Description                |
+|--------|-------------------|---------------|----------------------------|
+| POST   | `/api/auth/login` | —             | Log in → `{ token, user }` |
+| GET    | `/api/auth/me`    | (valid token) | Current user + permissions |
+
+**Patients** — fine-grained (assistant can create + read)
+
+| Method | Endpoint            | Permission        | Description                                |
+|--------|---------------------|-------------------|--------------------------------------------|
+| GET    | `/api/patients`     | `patients.read`   | List / `?search=` name·CNIC·MRN·phone      |
+| GET    | `/api/patients/:id` | `patients.read`   | Get one patient                            |
+| POST   | `/api/patients`     | `patients.create` | Create (needs `first_name`, `last_name`)   |
+| PUT    | `/api/patients/:id` | `patients.update` | Update a patient                           |
+| DELETE | `/api/patients/:id` | `patients.delete` | Delete a patient                           |
+
+**Clinical** (doctor-only, `records.manage`) — full CRUD on each:
+
+| Resource        | Base path                  | List filters (`?col=`)          |
+|-----------------|----------------------------|---------------------------------|
+| Visits          | `/api/visits`              | `patient_id`, `doctor_id`       |
+| Appointments    | `/api/appointments`        | `patient_id`, `doctor_id`, `status` |
+| Prescriptions*  | `/api/prescriptions`       | `patient_id`, `visit_id`        |
+| Allergies       | `/api/history/allergies`   | `patient_id`                    |
+| Conditions      | `/api/history/conditions`  | `patient_id`                    |
+| Surgical hx     | `/api/history/surgical`    | `patient_id`                    |
+| Family hx       | `/api/history/family`      | `patient_id`                    |
+
+**Lab** (doctor-only, `labs.manage`) — full CRUD on each:
+
+| Resource     | Base path          | Notes                                             |
+|--------------|--------------------|---------------------------------------------------|
+| Test catalog | `/api/lab/tests`   | `?category=`, `?search=`; 23 seeded urology tests |
+| Orders*      | `/api/lab/orders`  | POST accepts `test_ids: [..]`; GET returns items  |
+| Results      | `/api/lab/results` | `?patient_id=`, `?order_item_id=`                 |
+
+\* Prescriptions and lab orders accept a nested `items` / `test_ids` array on
+create and return the child rows (inserted in a single transaction).
+
+**Other**: `GET /api/health` (no auth).
+
+## Rate limiting
+
+- **All `/api/*`**: max 300 requests / 15 min per IP.
+- **`/api/auth/login`**: max 10 **failed** attempts / 15 min per IP (successful
+  logins don't count), returning `429` when exceeded. Configured in
+  [backend/middleware/rateLimit.js](backend/middleware/rateLimit.js).
 
 ## Notes
 
