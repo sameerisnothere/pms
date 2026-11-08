@@ -44,7 +44,9 @@ const CONFIG = {
   },
 };
 
-export default function HistoryAddModal({ opened, onClose, type, patientId }) {
+// The form on its own, so it can also sit inside another panel. The cancel
+// button only appears when onCancel is given.
+export function HistoryAddForm({ type, patientId, onSaved, onCancel }) {
   const { t } = useTranslation();
   const cfg = CONFIG[type];
   const create = useCreateHistory(type, patientId);
@@ -60,51 +62,61 @@ export default function HistoryAddModal({ opened, onClose, type, patientId }) {
       await create.mutateAsync({ patient_id: patientId, ...clean });
       notifications.show({ color: "teal", message: t("historyModal.saved") });
       setForm({});
-      onClose();
+      onSaved?.();
     } catch (err) {
       notifications.show({ color: "red", title: t("common.error"), message: err.message });
     }
   }
 
+  return (
+    <form onSubmit={submit}>
+      <Stack gap="md">
+        {cfg.fields.map((f) => {
+          const val = form[f.name] ?? "";
+          const label = t(`historyModal.${f.labelKey}`);
+          if (f.type === "select") {
+            const data = f.options.map((v) => ({ value: v, label: t(`enums.${f.optionGroup}.${v}`, v) }));
+            return <Select key={f.name} label={label} data={data} clearable value={val} onChange={set(f.name)} />;
+          }
+          if (f.type === "textarea") {
+            return (
+              <Textarea key={f.name} label={label} autosize minRows={2} value={val} onChange={(e) => set(f.name)(e.currentTarget.value)} />
+            );
+          }
+          return (
+            <TextInput
+              key={f.name}
+              label={label}
+              type={f.type === "date" ? "date" : "text"}
+              required={f.required}
+              value={val}
+              onChange={(e) => set(f.name)(e.currentTarget.value)}
+            />
+          );
+        })}
+        <Group justify="flex-end">
+          {onCancel && (
+            <Button variant="default" type="button" onClick={onCancel}>
+              {t("common.cancel")}
+            </Button>
+          )}
+          <Button type="submit" loading={create.isPending}>
+            {t(onCancel ? "common.save" : `historyModal.${cfg.titleKey}`)}
+          </Button>
+        </Group>
+      </Stack>
+    </form>
+  );
+}
+
+export default function HistoryAddModal({ opened, onClose, type, patientId }) {
+  const { t } = useTranslation();
+  const cfg = CONFIG[type];
   if (!cfg) return null;
 
   return (
     <Modal opened={opened} onClose={onClose} title={t(`historyModal.${cfg.titleKey}`)}>
-      <form onSubmit={submit}>
-        <Stack gap="md">
-          {cfg.fields.map((f) => {
-            const val = form[f.name] ?? "";
-            const label = t(`historyModal.${f.labelKey}`);
-            if (f.type === "select") {
-              const data = f.options.map((v) => ({ value: v, label: t(`enums.${f.optionGroup}.${v}`, v) }));
-              return <Select key={f.name} label={label} data={data} clearable value={val} onChange={set(f.name)} />;
-            }
-            if (f.type === "textarea") {
-              return (
-                <Textarea key={f.name} label={label} autosize minRows={2} value={val} onChange={(e) => set(f.name)(e.currentTarget.value)} />
-              );
-            }
-            return (
-              <TextInput
-                key={f.name}
-                label={label}
-                type={f.type === "date" ? "date" : "text"}
-                required={f.required}
-                value={val}
-                onChange={(e) => set(f.name)(e.currentTarget.value)}
-              />
-            );
-          })}
-          <Group justify="flex-end">
-            <Button variant="default" type="button" onClick={onClose}>
-              {t("common.cancel")}
-            </Button>
-            <Button type="submit" loading={create.isPending}>
-              {t("common.save")}
-            </Button>
-          </Group>
-        </Stack>
-      </form>
+      <HistoryAddForm type={type} patientId={patientId} onSaved={onClose} onCancel={onClose} />
     </Modal>
   );
 }

@@ -21,6 +21,7 @@ import {
   IconLayoutDashboard,
   IconUsers,
   IconCalendarEvent,
+  IconCalendarPlus,
   IconLogout,
   IconChevronDown,
 } from "@tabler/icons-react";
@@ -45,6 +46,12 @@ export default function AppLayout() {
       to: "/appointments",
       icon: IconCalendarEvent,
       show: can("records.manage"),
+    },
+    {
+      label: t("nav.surgeries"),
+      to: "/surgeries",
+      icon: IconCalendarPlus,
+      show: can("surgeries.schedule"),
     },
   ].filter((n) => n.show);
 

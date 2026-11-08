@@ -10,6 +10,7 @@ const DashboardPage = lazy(() => import("./pages/DashboardPage.jsx"));
 const PatientsPage = lazy(() => import("./pages/PatientsPage.jsx"));
 const PatientDetailPage = lazy(() => import("./pages/PatientDetailPage.jsx"));
 const AppointmentsPage = lazy(() => import("./pages/AppointmentsPage.jsx"));
+const SurgeriesPage = lazy(() => import("./pages/SurgeriesPage.jsx"));
 
 const PageFallback = () => (
   <Center h="60vh">
@@ -29,6 +30,7 @@ export default function App() {
             <Route path="patients" element={<PatientsPage />} />
             <Route path="patients/:id" element={<PatientDetailPage />} />
             <Route path="appointments" element={<AppointmentsPage />} />
+            <Route path="surgeries" element={<SurgeriesPage />} />
           </Route>
         </Route>
 

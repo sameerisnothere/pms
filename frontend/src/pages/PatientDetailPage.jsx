@@ -16,7 +16,8 @@ import {
   Center,
   Alert,
   Timeline,
-  Table,
+  UnstyledButton,
+  Divider,
 } from "@mantine/core";
 import {
   IconArrowLeft,
@@ -27,21 +28,20 @@ import {
   IconPlus,
   IconPencil,
   IconAlertCircle,
+  IconCalendarPlus,
 } from "@tabler/icons-react";
 import { notifications } from "@mantine/notifications";
 import dayjs from "dayjs";
 import { useTranslation } from "react-i18next";
-import {
-  usePatient,
-  useVisits,
-  useLabResults,
-  useHistory,
-  usePatientMutations,
-} from "../hooks/queries.js";
+import { usePatient, useVisits, useHistory, usePatientMutations } from "../hooks/queries.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import AddVisitModal from "../components/AddVisitModal.jsx";
 import HistoryAddModal from "../components/HistoryAddModal.jsx";
 import PatientFormModal from "../components/PatientFormModal.jsx";
+import VisitDrawer from "../components/VisitDrawer.jsx";
+import SurgeryModal from "../components/SurgeryModal.jsx";
+import { InvestigationsPanel } from "../components/Investigations.jsx";
+import { ScreeningBadges } from "../components/IntakeFields.jsx";
 
 function age(dob) {
   if (!dob) return null;
@@ -65,6 +65,9 @@ const HISTORY_TYPES = [
   { type: "surgical", titleKey: "surgical", primary: "procedure", meta: (r) => [r.performed_on && dayjs(r.performed_on).format("DD MMM YYYY"), r.hospital] },
   { type: "family", titleKey: "family", primary: "condition", meta: (r) => [r.relation, r.notes] },
 ];
+
+const hasNoNotes = (v) =>
+  !v.chief_complaint && !v.history_present_illness && !v.examination_findings && !v.treatment_plan;
 
 function HistorySection({ type, titleKey, primary, meta, patientId, onAdd }) {
   const { t } = useTranslation();
@@ -109,9 +112,11 @@ export default function PatientDetailPage() {
   const { data: p, isLoading, isError, error } = usePatient(id);
   const { update } = usePatientMutations();
 
-  const [visitOpen, setVisitOpen] = useState(false);
+  const [visitForm, setVisitForm] = useState(null);
   const [historyType, setHistoryType] = useState(null);
   const [editOpen, setEditOpen] = useState(false);
+  const [surgeryOpen, setSurgeryOpen] = useState(false);
+  const [openVisitId, setOpenVisitId] = useState(null);
 
   async function handleEditSave(data) {
     try {
@@ -139,6 +144,8 @@ export default function PatientDetailPage() {
     );
   }
 
+  const vitals = p.latest_vitals;
+
   return (
     <Stack gap="lg">
       <Group justify="space-between">
@@ -147,16 +154,28 @@ export default function PatientDetailPage() {
             <IconArrowLeft size={16} /> {t("detail.back")}
           </Group>
         </Anchor>
-        {can("patients.update") && (
-          <Button
-            variant="light"
-            size="compact-sm"
-            leftSection={<IconPencil size={14} />}
-            onClick={() => setEditOpen(true)}
-          >
-            {t("detail.edit")}
-          </Button>
-        )}
+        <Group gap="xs">
+          {can("surgeries.schedule") && (
+            <Button
+              variant="light"
+              size="compact-sm"
+              leftSection={<IconCalendarPlus size={14} />}
+              onClick={() => setSurgeryOpen(true)}
+            >
+              {t("surgery.schedule")}
+            </Button>
+          )}
+          {can("patients.update") && (
+            <Button
+              variant="light"
+              size="compact-sm"
+              leftSection={<IconPencil size={14} />}
+              onClick={() => setEditOpen(true)}
+            >
+              {t("detail.edit")}
+            </Button>
+          )}
+        </Group>
       </Group>
 
       <Paper withBorder radius="lg" p="lg">
@@ -203,14 +222,24 @@ export default function PatientDetailPage() {
             </>
           )}
           {can("labs.manage") && (
-            <Tabs.Tab value="lab" leftSection={<IconFlask size={16} />}>
-              {t("detail.tab.lab")}
+            <Tabs.Tab value="investigations" leftSection={<IconFlask size={16} />}>
+              {t("investigations.title")}
             </Tabs.Tab>
           )}
         </Tabs.List>
 
         <Tabs.Panel value="overview" pt="lg">
           <Paper withBorder radius="lg" p="lg">
+            <Text fw={600} size="sm" mb="xs">
+              {t("intake.screeningTitle")}
+            </Text>
+            <ScreeningBadges patient={p} />
+            <SimpleGrid cols={{ base: 3 }} spacing="lg" mt="md" maw={420}>
+              <Field label={t("intake.short.weight")} value={vitals?.weight_kg && `${Number(vitals.weight_kg)} kg`} />
+              <Field label={t("intake.short.height")} value={vitals?.height_cm && `${Number(vitals.height_cm)} cm`} />
+              <Field label={t("intake.bmi")} value={vitals?.bmi && Number(vitals.bmi).toFixed(1)} />
+            </SimpleGrid>
+            <Divider my="lg" />
             <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="lg">
               <Field label={t("detail.field.guardian")} value={p.guardian_name && `${p.guardian_relation ? t(`enums.relation.${p.guardian_relation}`, p.guardian_relation) : ""} ${p.guardian_name}`.trim()} />
               <Field label={t("detail.field.cnic")} value={p.cnic} />
@@ -239,20 +268,20 @@ export default function PatientDetailPage() {
             </Tabs.Panel>
 
             <Tabs.Panel value="visits" pt="lg">
-              <VisitsPanel patientId={id} onAdd={() => setVisitOpen(true)} />
+              <VisitsPanel patientId={id} onAdd={setVisitForm} onOpen={setOpenVisitId} />
             </Tabs.Panel>
           </>
         )}
 
         {can("labs.manage") && (
-          <Tabs.Panel value="lab" pt="lg">
-            <LabPanel patientId={id} />
+          <Tabs.Panel value="investigations" pt="lg">
+            <InvestigationsPanel patientId={id} onOpenVisit={can("records.manage") ? setOpenVisitId : undefined} />
           </Tabs.Panel>
         )}
       </Tabs>
 
-      {visitOpen && (
-        <AddVisitModal opened={visitOpen} onClose={() => setVisitOpen(false)} patientId={id} />
+      {visitForm && (
+        <AddVisitModal opened patientId={id} visit={visitForm.visit} onClose={() => setVisitForm(null)} />
       )}
       {historyType && (
         <HistoryAddModal
@@ -270,18 +299,30 @@ export default function PatientDetailPage() {
           onClose={() => setEditOpen(false)}
         />
       )}
+      {surgeryOpen && <SurgeryModal opened patient={p} onClose={() => setSurgeryOpen(false)} />}
+      {openVisitId && <VisitDrawer visitId={openVisitId} patient={p} onClose={() => setOpenVisitId(null)} />}
     </Stack>
   );
 }
 
-function VisitsPanel({ patientId, onAdd }) {
+function VisitsPanel({ patientId, onAdd, onOpen }) {
   const { t } = useTranslation();
   const { data = [], isLoading } = useVisits(patientId);
+
+  // If today's check-in hasn't been written up yet, "New visit" fills it in
+  // rather than leaving an empty visit next to the real one.
+  function startVisit() {
+    const blankCheckIn = data.find(
+      (v) => v.checked_in_by && hasNoNotes(v) && dayjs(v.visit_date).isSame(dayjs(), "day")
+    );
+    onAdd({ visit: blankCheckIn });
+  }
+
   return (
     <Paper withBorder radius="lg" p="lg">
       <Group justify="space-between" mb="md">
         <Text fw={600}>{t("detail.visits.title")}</Text>
-        <Button size="compact-sm" variant="light" leftSection={<IconPlus size={14} />} onClick={onAdd}>
+        <Button size="compact-sm" variant="light" leftSection={<IconPlus size={14} />} onClick={startVisit}>
           {t("detail.visits.new")}
         </Button>
       </Group>
@@ -290,76 +331,44 @@ function VisitsPanel({ patientId, onAdd }) {
       ) : data.length ? (
         <Timeline active={data.length} bulletSize={18} lineWidth={2}>
           {data.map((v) => (
-            <Timeline.Item key={v.id} title={v.chief_complaint || t(`enums.visitType.${v.visit_type}`, v.visit_type)}>
-              <Text size="xs" c="dimmed">
-                {dayjs(v.visit_date).format("DD MMM YYYY, HH:mm")} · {t(`enums.visitType.${v.visit_type}`, v.visit_type)}
-              </Text>
-              {v.treatment_plan && (
-                <Text size="sm" mt={4}>
-                  {v.treatment_plan}
+            <Timeline.Item key={v.id}>
+              <UnstyledButton onClick={() => onOpen(v.id)} p={4} className="hover-row" style={{ borderRadius: 8, display: "block", width: "100%" }}>
+                <Group gap="xs">
+                  <Text fw={500} size="sm">
+                    {v.chief_complaint || t(`enums.visitType.${v.visit_type}`, v.visit_type)}
+                  </Text>
+                  {!v.seen_at && (
+                    <Badge size="xs" color="orange">
+                      {t("detail.visits.waiting")}
+                    </Badge>
+                  )}
+                </Group>
+                <Text size="xs" c="dimmed">
+                  {dayjs(v.visit_date).format("DD MMM YYYY, HH:mm")} · {t(`enums.visitType.${v.visit_type}`, v.visit_type)}
                 </Text>
-              )}
-              {v.follow_up_date && (
-                <Badge size="xs" variant="light" mt={6}>
-                  {t("detail.visits.followUp", { date: dayjs(v.follow_up_date).format("DD MMM YYYY") })}
-                </Badge>
-              )}
+                {v.treatment_plan ? (
+                  <Text size="sm" mt={4}>
+                    {v.treatment_plan}
+                  </Text>
+                ) : (
+                  hasNoNotes(v) && (
+                    <Text size="xs" c="dimmed" fs="italic" mt={4}>
+                      {t("detail.visits.noNotes")}
+                    </Text>
+                  )
+                )}
+                {v.follow_up_date && (
+                  <Badge size="xs" variant="light" mt={6}>
+                    {t("detail.visits.followUp", { date: dayjs(v.follow_up_date).format("DD MMM YYYY") })}
+                  </Badge>
+                )}
+              </UnstyledButton>
             </Timeline.Item>
           ))}
         </Timeline>
       ) : (
         <Text size="sm" c="dimmed">
           {t("detail.visits.none")}
-        </Text>
-      )}
-    </Paper>
-  );
-}
-
-const flagColor = { normal: "teal", high: "red", low: "orange", abnormal: "orange", critical: "red" };
-
-function LabPanel({ patientId }) {
-  const { t } = useTranslation();
-  const { data = [], isLoading } = useLabResults(patientId);
-  if (isLoading) return <Loader size="sm" />;
-  return (
-    <Paper withBorder radius="lg" p={0}>
-      {data.length ? (
-        <Table.ScrollContainer minWidth={520}>
-          <Table verticalSpacing="sm">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t("detail.lab.date")}</Table.Th>
-                <Table.Th>{t("detail.lab.result")}</Table.Th>
-                <Table.Th>{t("detail.lab.unit")}</Table.Th>
-                <Table.Th>{t("detail.lab.reference")}</Table.Th>
-                <Table.Th>{t("detail.lab.flag")}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {data.map((r) => (
-                <Table.Tr key={r.id}>
-                  <Table.Td>{dayjs(r.result_date).format("DD MMM YYYY")}</Table.Td>
-                  <Table.Td className="mono-num">{r.result_numeric ?? r.result_text ?? "—"}</Table.Td>
-                  <Table.Td>{r.unit || "—"}</Table.Td>
-                  <Table.Td>{r.reference_range || "—"}</Table.Td>
-                  <Table.Td>
-                    {r.flag ? (
-                      <Badge size="sm" variant="light" color={flagColor[r.flag] || "gray"}>
-                        {r.flag}
-                      </Badge>
-                    ) : (
-                      "—"
-                    )}
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
-      ) : (
-        <Text size="sm" c="dimmed" p="lg">
-          {t("detail.lab.none")}
         </Text>
       )}
     </Paper>

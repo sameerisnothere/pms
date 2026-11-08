@@ -16,10 +16,14 @@ import { modals } from "@mantine/modals";
 import { notifications } from "@mantine/notifications";
 import { IconSearch, IconPlus, IconAlertCircle } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
-import { usePatients, usePatientMutations } from "../hooks/queries.js";
+import { usePatients, usePatientMutations, useMarkSeen } from "../hooks/queries.js";
 import { useAuth } from "../auth/AuthContext.jsx";
 import PatientsTable from "../components/PatientsTable.jsx";
 import PatientFormModal from "../components/PatientFormModal.jsx";
+import PatientLookupModal from "../components/PatientLookupModal.jsx";
+import CheckInModal from "../components/CheckInModal.jsx";
+import ArrivalReviewModal from "../components/ArrivalReviewModal.jsx";
+import AddVisitModal from "../components/AddVisitModal.jsx";
 
 export default function PatientsPage() {
   const { can } = useAuth();
@@ -29,9 +33,26 @@ export default function PatientsPage() {
   const [debounced] = useDebouncedValue(search, 300);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [lookupOpen, setLookupOpen] = useState(false);
+  const [prefillCnic, setPrefillCnic] = useState("");
+  const [checkInId, setCheckInId] = useState(null);
+  const [reviewing, setReviewing] = useState(null);
+  const [fillingVisit, setFillingVisit] = useState(null);
 
   const { data: patients = [], isLoading, isError, error } = usePatients(debounced);
   const { create, update, remove } = usePatientMutations();
+  const markSeen = useMarkSeen();
+
+  // The doctor's first click on a highlighted patient opens the review popup
+  // and clears the highlight. Every other click goes to the patient's record.
+  function handleRowClick(patient) {
+    if (patient.waiting_visit_id && can("records.manage")) {
+      setReviewing(patient);
+      markSeen.mutate(patient.waiting_visit_id);
+    } else {
+      navigate(`/patients/${patient.id}`);
+    }
+  }
 
   async function handleSave(data) {
     try {
@@ -86,10 +107,7 @@ export default function PatientsPage() {
         {can("patients.create") && (
           <Button
             leftSection={<IconPlus size={18} />}
-            onClick={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
+            onClick={() => setLookupOpen(true)}
           >
             {t("patients.add")}
           </Button>
@@ -121,7 +139,9 @@ export default function PatientsPage() {
             patients={patients}
             canEdit={can("patients.update")}
             canDelete={can("patients.delete")}
-            onView={(p) => navigate(`/patients/${p.id}`)}
+            canCheckIn={can("visits.checkin")}
+            onView={handleRowClick}
+            onCheckIn={(p) => setCheckInId(p.id)}
             onEdit={(p) => {
               setEditing(p);
               setFormOpen(true);
@@ -135,11 +155,58 @@ export default function PatientsPage() {
         <PatientFormModal
           opened={formOpen}
           initial={editing}
+          prefillCnic={prefillCnic}
           onSave={handleSave}
           onClose={() => {
             setFormOpen(false);
             setEditing(null);
           }}
+        />
+      )}
+
+      {lookupOpen && (
+        <PatientLookupModal
+          opened={lookupOpen}
+          onClose={() => setLookupOpen(false)}
+          onRegister={(cnic) => {
+            setLookupOpen(false);
+            setEditing(null);
+            setPrefillCnic(cnic);
+            setFormOpen(true);
+          }}
+          onCheckIn={(p) => {
+            setLookupOpen(false);
+            setCheckInId(p.id);
+          }}
+        />
+      )}
+
+      {checkInId && (
+        <CheckInModal opened={!!checkInId} patientId={checkInId} onClose={() => setCheckInId(null)} />
+      )}
+
+      {reviewing && (
+        <ArrivalReviewModal
+          opened={!!reviewing}
+          patient={reviewing}
+          onClose={() => setReviewing(null)}
+          onOpenChart={() => navigate(`/patients/${reviewing.id}`)}
+          onAddVisit={() => {
+            setFillingVisit({
+              patientId: reviewing.id,
+              visit: { id: reviewing.waiting_visit_id, visit_type: reviewing.waiting_visit_type },
+            });
+            setReviewing(null);
+          }}
+        />
+      )}
+
+      {fillingVisit && (
+        <AddVisitModal
+          opened={!!fillingVisit}
+          patientId={fillingVisit.patientId}
+          visit={fillingVisit.visit}
+          onClose={() => setFillingVisit(null)}
         />
       )}
     </>

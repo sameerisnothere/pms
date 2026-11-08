@@ -23,6 +23,15 @@ body {
   background-color: var(--mantine-color-default-hover);
 }
 
+/* Patients waiting to be seen stand out in the patient list. */
+.row-waiting {
+  background-color: var(--mantine-color-yellow-light);
+  box-shadow: inset 4px 0 0 var(--mantine-color-orange-6);
+}
+[dir="rtl"] .row-waiting {
+  box-shadow: inset -4px 0 0 var(--mantine-color-orange-6);
+}
+
 /* Urdu (RTL): use the Nastaliq script and give it room — Nastaliq sits taller
    than Latin type, so line-height is increased to avoid clipping. */
 [dir="rtl"] {
