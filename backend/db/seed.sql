@@ -24,7 +24,10 @@ INSERT INTO permissions (code, description) VALUES
     ('patients.delete', 'Delete patient records'),
     ('records.manage',  'Manage clinical records (history, visits, vitals, prescriptions)'),
     ('labs.manage',     'Manage lab orders and results'),
-    ('users.manage',    'Manage staff accounts')
+    ('users.manage',    'Manage staff accounts'),
+    ('visits.checkin',     'Check patients in so they wait for the doctor'),
+    ('surgeries.schedule', 'Book and reschedule surgeries'),
+    ('surgeries.cancel',   'Cancel surgeries')
 ON CONFLICT (code) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
@@ -37,10 +40,10 @@ SELECT r.id, p.id FROM roles r CROSS JOIN permissions p
 WHERE r.name = 'doctor'
 ON CONFLICT DO NOTHING;
 
--- assistant: add + view patients only
+-- assistant: add + view patients, check them in, book surgeries
 INSERT INTO role_permissions (role_id, permission_id)
 SELECT r.id, p.id FROM roles r JOIN permissions p ON p.code IN (
-    'patients.create','patients.read'
+    'patients.create','patients.read','visits.checkin','surgeries.schedule'
 ) WHERE r.name = 'assistant'
 ON CONFLICT DO NOTHING;
 
@@ -95,6 +98,21 @@ INSERT INTO lab_tests (code, name, category, specimen_type, unit, reference_rang
     ('PVR',       'Post-void Residual Volume',            'urodynamics',  'n/a',    'mL',   0,  50,   NULL,               1500),
     ('PROST-BX',  'Prostate Biopsy Histopathology',       'pathology',    'tissue', NULL, NULL, NULL, 'Gleason score report', 6000)
 ON CONFLICT (code) DO NOTHING;
+
+-- Further imaging studies, then file every imaging test under Radiology.
+INSERT INTO lab_tests (code, name, category, specimen_type, reference_range_text) VALUES
+    ('XR-KUB',  'X-ray KUB',                    'imaging', 'n/a', 'Radiologist report'),
+    ('IVU',     'Intravenous Urogram (IVU)',    'imaging', 'n/a', 'Radiologist report'),
+    ('MCUG',    'Micturating Cystourethrogram', 'imaging', 'n/a', 'Radiologist report'),
+    ('RGU',     'Retrograde Urethrogram',       'imaging', 'n/a', 'Radiologist report'),
+    ('CT-URO',  'CT Urography',                 'imaging', 'n/a', 'Radiologist report'),
+    ('MRI-PEL', 'MRI Pelvis',                   'imaging', 'n/a', 'Radiologist report'),
+    ('TRUS',    'Transrectal Ultrasound',       'imaging', 'n/a', 'Radiologist report'),
+    ('DTPA',    'DTPA Renal Scan',              'imaging', 'n/a', 'Radiologist report'),
+    ('DMSA',    'DMSA Renal Scan',              'imaging', 'n/a', 'Radiologist report')
+ON CONFLICT (code) DO NOTHING;
+
+UPDATE lab_tests SET section = 'radiology' WHERE category = 'imaging';
 
 -- ---------------------------------------------------------------------------
 -- Sample patients (so the app isn't empty on first run)

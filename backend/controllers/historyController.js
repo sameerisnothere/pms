@@ -1,3 +1,4 @@
+import { query } from "../db.js";
 import { crud } from "./crudFactory.js";
 
 // Patient history sub-resources. Each is filtered by ?patient_id= on list.
@@ -8,6 +9,9 @@ export const allergies = crud({
   required: ["patient_id", "allergen"],
   filters: ["patient_id"],
   orderBy: "noted_at DESC",
+  // A recorded allergy means the screening answer can no longer be No.
+  afterCreate: (row) =>
+    query("UPDATE patients SET has_allergies = TRUE WHERE id = $1", [row.patient_id]),
 });
 
 export const conditions = crud({

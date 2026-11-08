@@ -27,6 +27,7 @@ DROP TABLE IF EXISTS prescription_items   CASCADE;
 DROP TABLE IF EXISTS prescriptions        CASCADE;
 DROP TABLE IF EXISTS diagnoses            CASCADE;
 DROP TABLE IF EXISTS vitals               CASCADE;
+DROP TABLE IF EXISTS surgery_details      CASCADE;
 DROP TABLE IF EXISTS visits               CASCADE;
 DROP TABLE IF EXISTS appointments         CASCADE;
 DROP TABLE IF EXISTS family_history       CASCADE;
@@ -105,7 +106,7 @@ CREATE TABLE patients (
     -- In Pakistan, records commonly note father's (or, for married women, husband's) name.
     guardian_name          VARCHAR(150),
     guardian_relation      VARCHAR(20) CHECK (guardian_relation IN ('Father','Husband','Mother','Guardian')),
-    cnic                   VARCHAR(15) UNIQUE,      -- format 12345-1234567-1 (nullable: minors)
+    cnic                   VARCHAR(15) UNIQUE,      -- format 12345-1234567-1 (required by the API at 18+; nullable for minors)
     date_of_birth          DATE,
     gender                 VARCHAR(10) CHECK (gender IN ('Male','Female','Other')),
     marital_status         VARCHAR(15) CHECK (marital_status IN ('Single','Married','Divorced','Widowed')),
@@ -121,6 +122,13 @@ CREATE TABLE patients (
     occupation             VARCHAR(100),
     emergency_contact_name VARCHAR(120),
     emergency_contact_phone VARCHAR(20),
+    -- Screening answers. NULL = not asked yet, which is different from No.
+    has_allergies          BOOLEAN,
+    has_htn                BOOLEAN,
+    has_dm                 BOOLEAN,
+    dm_type                VARCHAR(10) CHECK (dm_type IN ('Type 1','Type 2')),
+    has_ihd                BOOLEAN,
+    has_urological_intervention BOOLEAN,
     registered_by          INTEGER REFERENCES users(id),
     created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -175,6 +183,8 @@ CREATE TABLE appointments (
     patient_id    INTEGER NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
     doctor_id     INTEGER NOT NULL REFERENCES users(id),
     scheduled_at  TIMESTAMPTZ NOT NULL,
+    appointment_type VARCHAR(20) NOT NULL DEFAULT 'consultation'
+                    CHECK (appointment_type IN ('consultation','follow_up','surgery')),
     duration_min  INTEGER DEFAULT 15,
     status        VARCHAR(20) NOT NULL DEFAULT 'scheduled'
                     CHECK (status IN ('scheduled','confirmed','checked_in','completed','cancelled','no_show')),
@@ -200,8 +210,23 @@ CREATE TABLE visits (
     examination_findings     TEXT,
     treatment_plan           TEXT,
     follow_up_date           DATE,
+    seen_at                  TIMESTAMPTZ,            -- NULL = waiting for the doctor
+    checked_in_by            INTEGER REFERENCES users(id),
     created_at               TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at               TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Surgery-only details for appointments with appointment_type = 'surgery'.
+CREATE TABLE surgery_details (
+    appointment_id     INTEGER PRIMARY KEY REFERENCES appointments(id) ON DELETE CASCADE,
+    procedure          VARCHAR(200) NOT NULL,
+    side               VARCHAR(15) CHECK (side IN ('Left','Right','Bilateral','Not applicable')),
+    hospital           VARCHAR(200),
+    anesthesia         VARCHAR(15) CHECK (anesthesia IN ('General','Spinal','Local','Sedation')),
+    admission_at       TIMESTAMPTZ,
+    pre_op_notes       TEXT,
+    decided_visit_id   INTEGER REFERENCES visits(id) ON DELETE SET NULL,
+    completed_visit_id INTEGER REFERENCES visits(id) ON DELETE SET NULL
 );
 
 CREATE TABLE vitals (
@@ -268,6 +293,7 @@ CREATE TABLE lab_tests (
     code                 VARCHAR(20) NOT NULL UNIQUE,
     name                 VARCHAR(150) NOT NULL,
     category             VARCHAR(40) NOT NULL,   -- urinalysis, biochemistry, hematology, microbiology, tumor_marker, imaging, urodynamics, pathology
+    section              VARCHAR(12) NOT NULL DEFAULT 'lab' CHECK (section IN ('lab','radiology')),
     specimen_type        VARCHAR(30),            -- urine, blood, tissue, n/a
     unit                 VARCHAR(30),
     reference_range_min   NUMERIC,
@@ -360,6 +386,8 @@ CREATE INDEX idx_conditions_patient  ON medical_conditions (patient_id);
 CREATE INDEX idx_visits_patient      ON visits (patient_id);
 CREATE INDEX idx_visits_doctor       ON visits (doctor_id);
 CREATE INDEX idx_visits_date         ON visits (visit_date);
+CREATE UNIQUE INDEX uq_visits_one_waiting ON visits (patient_id) WHERE seen_at IS NULL;
+CREATE INDEX idx_appointments_type   ON appointments (appointment_type, scheduled_at);
 CREATE INDEX idx_vitals_patient      ON vitals (patient_id);
 CREATE INDEX idx_diagnoses_patient   ON diagnoses (patient_id);
 CREATE INDEX idx_prescriptions_visit ON prescriptions (visit_id);

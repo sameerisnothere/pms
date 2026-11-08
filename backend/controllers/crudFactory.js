@@ -13,6 +13,10 @@ import { query } from "../db.js";
 //   searchFields - columns matched (ILIKE) by ?search=term on list
 //   orderBy      - ORDER BY clause for list
 //   beforeCreate - (req) => ({ extraCols, extraVals }) for server-set columns
+//   afterCreate  - async (row) => void, runs after a successful insert
+//   updateExtra  - extra server-defined SET clause applied on every update
+//   validate     - (record) => error message or null, given the full record as
+//                  it would be saved
 export function crud({
   table,
   fields,
@@ -21,6 +25,9 @@ export function crud({
   searchFields = [],
   orderBy = "created_at DESC",
   beforeCreate = null,
+  afterCreate = null,
+  updateExtra = null,
+  validate = null,
 }) {
   return {
     async list(req, res, next) {
@@ -76,19 +83,34 @@ export function crud({
           `INSERT INTO ${table} (${cols.join(", ")}) VALUES (${ph}) RETURNING *`,
           vals
         );
+        if (afterCreate) await afterCreate(rows[0]);
         res.status(201).json(rows[0]);
       } catch (e) {
         next(e);
       }
     },
 
+    // Changes only the fields present in the body; anything omitted is kept.
     async update(req, res, next) {
       try {
-        const vals = fields.map((f) => req.body[f] ?? null);
-        const set = fields.map((f, i) => `${f} = $${i + 1}`).join(", ");
+        const present = fields.filter((f) => req.body[f] !== undefined);
+        if (!present.length) return res.status(400).json({ error: "No fields to update" });
+        for (const r of required) {
+          if (present.includes(r) && (req.body[r] === null || req.body[r] === "")) {
+            return res.status(400).json({ error: `${r} is required` });
+          }
+        }
+        if (validate) {
+          const existing = await query(`SELECT * FROM ${table} WHERE id = $1`, [req.params.id]);
+          if (!existing.rows.length) return res.status(404).json({ error: "Not found" });
+          const error = validate({ ...existing.rows[0], ...req.body });
+          if (error) return res.status(400).json({ error });
+        }
+        const set = present.map((f, i) => `${f} = $${i + 1}`);
+        if (updateExtra) set.push(updateExtra);
         const { rows } = await query(
-          `UPDATE ${table} SET ${set} WHERE id = $${fields.length + 1} RETURNING *`,
-          [...vals, req.params.id]
+          `UPDATE ${table} SET ${set.join(", ")} WHERE id = $${present.length + 1} RETURNING *`,
+          [...present.map((f) => req.body[f]), req.params.id]
         );
         if (!rows.length) return res.status(404).json({ error: "Not found" });
         res.json(rows[0]);

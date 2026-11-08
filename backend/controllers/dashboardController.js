@@ -32,7 +32,7 @@ export async function summary(req, res, next) {
       out.appointments_today = (
         await query(
           `SELECT count(*)::int FROM appointments
-            WHERE scheduled_at::date = current_date
+            WHERE (scheduled_at AT TIME ZONE 'Asia/Karachi')::date = (now() AT TIME ZONE 'Asia/Karachi')::date
               AND status NOT IN ('cancelled','no_show')`
         )
       ).rows[0].count;
