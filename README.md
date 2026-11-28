@@ -50,8 +50,7 @@ pms/
 │   ├── routes/             thin routers wiring controllers + permissions
 │   ├── db.js               PostgreSQL connection pool
 │   └── index.js            server entry point
-├── frontend/            React + Vite app (login + patient UI)
-└── .claude/agents/      AI dev-workflow agents
+└── frontend/            React + Vite app (login + patient UI)
 ```
 
 ## 1. Set up the database (pgAdmin 4)
@@ -67,9 +66,6 @@ pms/
 > **Updating an existing database:** don't re-run `schema.sql`, because it drops
 > every table. Run the files in [backend/db/migrations/](backend/db/migrations/)
 > instead, in order, in the Query Tool. A fresh install doesn't need them.
-
-> **Architecture overview (ER diagrams + role/permission matrix):**
-> https://claude.ai/code/artifact/e9a87730-ef8f-474f-9ff7-6d93bdd1b8e2
 
 ### Roles & default logins (change these before real use)
 
